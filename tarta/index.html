@@ -61,16 +61,20 @@ button{cursor:pointer;align-self:flex-start;font:700 1rem Arial;padding:.95em 1.
    if(!res.ok)throw Error('Unavailable');
    const size=Number(res.headers.get('content-length'));
    let packed;
-   if(res.body&&size>0&&size<30000000){
-     packed=new Uint8Array(size);
-     const reader=res.body.getReader();let count=0;
+   // Content-Length describes the transfer. The browser streams decoded bytes.
+   // Use the header only to estimate progress. AES-GCM authenticates the result.
+   if(res.body&&size>0){
+     const chunks=[],reader=res.body.getReader();let count=0;
      for(;;){
        const {value,done}=await reader.read();if(done)break;
-       packed.set(value,count);count+=value.length;
-       const percent=Math.floor(count*100/size);
+       chunks.push(value);count+=value.length;
+       const percent=Math.min(99,Math.floor(count*100/size));
        $('bar').style.width=percent+'%';$('status').textContent='Loading  '+percent+'%'
      }
-     if(count!==size)throw Error('Interrupted')
+     packed=new Uint8Array(count);
+     let offset=0;
+     for(const chunk of chunks){packed.set(chunk,offset);offset+=chunk.length}
+     $('bar').style.width='100%';$('status').textContent='Opening…'
    }else packed=new Uint8Array(await res.arrayBuffer());
    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packed.subarray(0,12)},key,packed.subarray(12));
    page=new TextDecoder().decode(clear)
