@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3524d1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A little something for you. Headphones recommended.">
+<link rel="icon" href="data:,">
+<title>A little something for you</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#100e19;color:#f9f5eb;font-family:Arial,Helvetica,sans-serif}
+main{width:min(100%,56.25vh);width:min(100%,56.25dvh);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:3rem min(7vw,4vh);background:radial-gradient(ellipse at 80% 0%,#6535f8,transparent 68%),#3524d1}
+svg{width:34%;align-self:flex-end;margin-bottom:-5%;transform:rotate(-12deg);animation:turn 18s linear infinite}
+h1{font:900 clamp(2.2rem,min(13vw,7.4vh),5rem)/.97 'Arial Black',Arial,sans-serif;letter-spacing:-.065em;margin:0}
+em{font:italic 1.04em/1.2 Georgia,serif;letter-spacing:-.055em;color:#ff9cce}
+p{font-size:clamp(1rem,2.6vh,1.35rem);line-height:1.4;margin:1.4rem 0 0}
+small{font:700 .875rem/1.4 ui-monospace,monospace;color:#cbff59;letter-spacing:.045em;margin-top:2.1rem;text-transform:uppercase}
+div{margin-top:.65rem;background:#ffffff36;height:.36rem;overflow:hidden}
+span{display:block;background:#cbff59;height:100%;width:0}
+button{cursor:pointer;align-self:flex-start;font:700 1rem Arial;padding:.95em 1.6em;background:#cbff59;color:#181426;border:none;border-radius:2rem;margin-top:1.6rem}
+[hidden]{display:none}
+@keyframes turn{to{transform:rotate(348deg)}}
+@media(max-aspect-ratio:3/4){main{width:100%}}
+@media(prefers-reduced-motion:reduce){svg{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 100 100" aria-hidden="true">
+ <path fill="#ff5329" d="M50 0 58 16 72 5 72 23 89 19 82 35 100 37 86 50 100 61 82 65 89 81 72 77 72 95 58 84 50 100 42 84 28 95 28 77 11 81 18 65 0 61 14 50 0 37 18 35 11 19 28 23 28 5 42 16Z"/>
+ <circle fill="#cbff59" cx="50" cy="50" r="23"/>
+ <path stroke="#181426" stroke-width="4" d="M38 44v12m6-17v22m6-26v30m6-24v18m6-14v10"/>
+</svg>
+<h1><em>A little</em><br>something<br>for you.</h1>
+<p id="message">Headphones recommended.</p>
+<small id="status" role="status">Getting ready…</small>
+<div id="meter"><span id="bar"></span></div>
+<button hidden id="retry">Try again</button>
+<noscript><p>Open the full link in Safari or Chrome with JavaScript turned on.</p></noscript>
+</main>
+<script>
+(async()=>{
+ const $=id=>document.getElementById(id);
+ const token=location.hash.slice(1);
+ const fail=(title,msg,retry=false)=>{
+   $('status').textContent=title;$('message').textContent=msg;
+   $('meter').hidden=true;$('retry').hidden=!retry;
+   $('retry').onclick=()=>location.reload()
+ };
+ const incomplete=()=>fail('Full link needed','Open the complete link you received, including everything after the #. Or scan the original QR code.');
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(token))return incomplete();
+ if(!globalThis.crypto?.subtle)return fail('Open in a browser','Open the full link in Safari or Chrome.');
+ let page;
+ try{
+   const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+   const res=await fetch('./story.bin',{referrerPolicy:'no-referrer'});
+   if(!res.ok)throw Error('Unavailable');
+   const size=Number(res.headers.get('content-length'));
+   let packed;
+   if(res.body&&size>0&&size<30000000){
+     packed=new Uint8Array(size);
+     const reader=res.body.getReader();let count=0;
+     for(;;){
+       const {value,done}=await reader.read();if(done)break;
+       packed.set(value,count);count+=value.length;
+       const percent=Math.floor(count*100/size);
+       $('bar').style.width=percent+'%';$('status').textContent='Loading  '+percent+'%'
+     }
+     if(count!==size)throw Error('Interrupted')
+   }else packed=new Uint8Array(await res.arrayBuffer());
+   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packed.subarray(0,12)},key,packed.subarray(12));
+   page=new TextDecoder().decode(clear)
+ }catch(error){
+   if(error.name==='OperationError')return incomplete();
+   return fail('Couldn’t load the gift','Check your connection and try again.',true)
+ }
+ document.open();document.write(page);document.close()
+})();
+</script>
+</body>
+</html>
